@@ -6,7 +6,7 @@
  * almacen seguro del dispositivo.
  *
  * @author Andrés Mora <nelsonmora@periferia-it.com>
- * @version 1.0.0
+ * @version 1.1.0
  */
 import { randomUUID } from 'node:crypto';
 import { PERMISOS } from './entities.js';
@@ -30,6 +30,8 @@ const PERMISOS_POR_TIPO_CLIENTE: Record<TipoCliente, Permiso[]> = {
     PERMISOS.authLogout,
     PERMISOS.authMe,
     PERMISOS.catalogRead,
+    // Sincronizacion de la atencion HPP: solo los clientes moviles; el BFF y la web no la usan.
+    PERMISOS.hppSync,
   ],
   'web-bff': [
     PERMISOS.authRegister,

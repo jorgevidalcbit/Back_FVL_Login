@@ -5,10 +5,11 @@
  * vez al cliente durante el registro de la instalacion.
  *
  * @author Andrés Mora <nelsonmora@periferia-it.com>
- * @version 1.0.0
+ * @version 1.1.0
  */
 import sql from 'mssql';
 import type { IRecordSet } from 'mssql';
+import { PERMISOS } from '../../domain/entities.js';
 import type { ApiKey, Permiso, TipoCliente } from '../../domain/entities.js';
 import type { ApiKeyRepository, NuevaApiKey } from '../../domain/ports.js';
 import type { Database } from './pool.js';
@@ -30,23 +31,14 @@ const SELECT_API_KEY = `
          fecha_creacion, fecha_modificacion, ultimo_uso
   FROM dbo.api_key`;
 
-const PERMISOS_VALIDOS: readonly Permiso[] = [
-  'auth:register',
-  'auth:login',
-  'auth:confirm-email',
-  'auth:refresh',
-  'auth:logout',
-  'auth:me',
-  'catalog:read',
-];
+// Se deriva de PERMISOS para que un alcance nuevo no pueda quedar descartado por olvido.
+const PERMISOS_VALIDOS: readonly string[] = Object.values(PERMISOS);
 
 const parsearPermisos = (valor: string): Permiso[] =>
   valor
     .split(',')
     .map((permiso) => permiso.trim())
-    .filter((permiso): permiso is Permiso =>
-      (PERMISOS_VALIDOS as readonly string[]).includes(permiso),
-    );
+    .filter((permiso): permiso is Permiso => PERMISOS_VALIDOS.includes(permiso));
 
 const toApiKey = (row: ApiKeyRow): ApiKey => ({
   uuid: row.uuid,

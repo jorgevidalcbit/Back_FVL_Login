@@ -2,9 +2,10 @@ node_modules/
 dist/
 coverage/
 *.log
+.env
 .env.*
-!.env
 !.env.example
+*.asc
 _lineamientos.txt
 .DS_Store
 *.tsbuildinfo

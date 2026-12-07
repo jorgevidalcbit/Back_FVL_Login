@@ -31,6 +31,10 @@ Layered with dependency injection; no shared mutable state, functional style (fa
 
 Request security chain on `/auth/*` (see `routes/auth.routes.ts`): API key with per-route permission (`exigirApiKey`, key issued via `/installations`) → rate limiters (login/register/confirmation) → Bearer JWT where needed (`exigirBearer`) → controller. Only the access JWT secret remains; email confirmation uses a six-digit code instead of a JWT.
 
+## Related services
+
+The HPP (hemorragia posparto) backend is **not** in this repository: it is the separate microservice `Back_FVL_HPP` (one microservice per business area). This service only issues the credentials it consumes: API keys of type `mobile` carry the `hpp:sync` permission (`PERMISOS.hppSync`), and the access JWT is verified by HPP with the same `JWT_ACCESS_SECRET`, issuer and audience. Both services share the SQL Server database; this repo owns `db/init/00`–`06` (accounts, catalogs, API keys) and HPP owns `07` onward. Changing the token format, the permission names or `dbo.api_key` means changing `Back_FVL_HPP` too.
+
 ## Conventions
 
 - Strict TS, no `any`; use `unknown` at input boundaries and narrow via zod.

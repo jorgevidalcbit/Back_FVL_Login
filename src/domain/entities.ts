@@ -2,7 +2,7 @@
  * Domain types shared by the application and infrastructure layers.
  *
  * @author Andrés Mora <nelsonmora@periferia-it.com>
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 /** Estados posibles de una cuenta de usuario. */
@@ -20,6 +20,7 @@ export const PERMISOS = {
   authLogout: 'auth:logout',
   authMe: 'auth:me',
   catalogRead: 'catalog:read',
+  hppSync: 'hpp:sync',
 } as const;
 
 /** Union de los alcances de autorizacion existentes. */

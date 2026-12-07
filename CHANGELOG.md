@@ -6,6 +6,7 @@ Los cambios relevantes de este proyecto se documentan en este archivo, conforme 
 
 ### Agregado
 
+-Permiso `hpp:sync` (`PERMISOS.hppSync`) para la sincronización de la atención de hemorragia posparto. Las API Key nuevas de tipo `mobile` lo incluyen; el servicio que lo exige es el microservicio `Back_FVL_HPP` (repositorio propio), que lee la tabla `dbo.api_key` y verifica los tokens de acceso con el mismo secreto, emisor y audiencia. `db/scripts/grant-hpp-sync.sql` se lo da a una instalación ya registrada (por nombre, una a la vez).
 -Inicio de sesion con codigo de 6 digitos enviado por correo y tabla `dbo.codigo_login`.
 -Endpoint `POST /auth/login/code` para verificar el codigo y obtener los tokens.
 -Variables `LOGIN_CODE_TTL_MINUTES` (10), `LOGIN_CODE_MAX_ATTEMPTS` (5), `RATE_LIMIT_LOGIN_CODE_PER_IDENTIFIER` (5) y `RATE_LIMIT_LOGIN_CODE_PER_IP` (20).
@@ -17,6 +18,9 @@ Los cambios relevantes de este proyecto se documentan en este archivo, conforme 
 
 ### Cambiado
 
+-`.env` deja de versionarse: `.gitignore` ignora `.env`, `.env.*` (menos `.env.example`) y `*.asc`, y el archivo se retiró del índice de git sin reescribir el historial. Las claves que estuvieron en el historial deben rotarse (lista de nombres en `aidlc-docs/construction/uow-hu-01/code/secret-rotation-list.md`).
+-`docker-compose.yml`: `MSSQL_SA_PASSWORD` es obligatoria y ya no trae valor por defecto; quien use `--profile local-db` debe definirla en su `.env`.
+-Las API Key emitidas antes de esta versión no tienen el permiso `hpp:sync`: reemitirlas en `/installations/register` o aplicar `db/scripts/grant-hpp-sync.sql` a cada instalación.
 -`POST /auth/login` solicita el codigo con el correo. Antes de desplegar el servicio, aplicar `db/init/06-codigo-login.sql` por separado con sqlcmd en la base desplegada compartida.
 \-`POST /auth/register` exige `codigo_departamento`, `codigo_municipio` y `codigo_rol`, que se guardan en `usuario` (columnas `NOT NULL` con FK a los catálogos, `db/init/04-usuario-catalogos.sql`). Un código inexistente responde `400 CATALOGO_INVALIDO`. Los clientes actuales deben enviar los tres campos.
 -La confirmación de correo por enlace se reemplazó por un código OTP de 6 dígitos enviado por correo. Antes del despliegue del servicio es obligatorio aplicar `db/init/02-codigo-confirmacion.sql` por separado del esquema general, porque la base de datos desplegada es compartida con otra aplicación.

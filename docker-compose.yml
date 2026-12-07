@@ -8,7 +8,7 @@ services:
     profiles: ["local-db"]
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-LocalDev_ChangeMe_2026}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?defina MSSQL_SA_PASSWORD en el archivo .env}
       MSSQL_PID: Developer
     volumes:
       - sqlserver_data:/var/opt/mssql

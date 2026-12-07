@@ -2,7 +2,7 @@
  * Pruebas de emision y validacion de credenciales de cliente.
  *
  * @author Andrés Mora <nelsonmora@periferia-it.com>
- * @version 1.0.0
+ * @version 1.1.0
  */
 import { describe, expect, it } from 'vitest';
 import { createApiKeyService } from '../../src/domain/api-key-service.js';
@@ -38,6 +38,19 @@ describe('servicio de credenciales de cliente', () => {
     expect(apiKey.permisos).toContain(PERMISOS.authLogin);
     expect(apiKey.permisos).toContain(PERMISOS.authRegister);
     expect(apiKey.permisos).toContain(PERMISOS.authRefresh);
+  });
+
+  it('entrega el alcance de sincronizacion HPP solo a la app movil', async () => {
+    const banco = crearBancoEnMemoria();
+    const servicio = createApiKeyService(banco.apiKeys);
+
+    const movil = await servicio.registrarInstalacion({ nombre: 'App HPP', tipoCliente: 'mobile' });
+    const bff = await servicio.registrarInstalacion({ nombre: 'BFF', tipoCliente: 'web-bff' });
+    const web = await servicio.registrarInstalacion({ nombre: 'Portal', tipoCliente: 'web' });
+
+    expect(movil.apiKey.permisos).toContain(PERMISOS.hppSync);
+    expect(bff.apiKey.permisos).not.toContain(PERMISOS.hppSync);
+    expect(web.apiKey.permisos).not.toContain(PERMISOS.hppSync);
   });
 
   it('no entrega a un cliente web los alcances del flujo de inicio de sesion', async () => {

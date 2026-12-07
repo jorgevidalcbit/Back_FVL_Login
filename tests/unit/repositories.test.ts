@@ -2,7 +2,7 @@
  * Verify SQL repository queries use parameters, map rows correctly and fail safely.
  *
  * @author Andrés Mora <nelsonmora@periferia-it.com>
- * @version 1.0.0
+ * @version 1.1.0
  */
 import { describe, expect, it } from 'vitest';
 import { createCodigoLoginRepository } from '../../src/infrastructure/database/codigo-login.repository.js';
@@ -435,7 +435,7 @@ describe('filtro de alcances de la API Key', () => {
       nombre: 'App movil',
       tipo_cliente: 'mobile',
       permisos:
-        'auth:register,auth:login,auth:confirm-email,auth:refresh,auth:logout,auth:me,catalog:read',
+        'auth:register,auth:login,auth:confirm-email,auth:refresh,auth:logout,auth:me,catalog:read,hpp:sync',
       revocado: false,
       fecha_creacion: new Date(),
       fecha_modificacion: new Date(),
@@ -451,8 +451,9 @@ describe('filtro de alcances de la API Key', () => {
 
     const apiKey = await repo.findByHash('c'.repeat(64));
 
-    expect(apiKey?.permisos).toHaveLength(7);
+    expect(apiKey?.permisos).toHaveLength(8);
     expect(apiKey?.permisos).toContain('auth:me');
+    expect(apiKey?.permisos).toContain('hpp:sync');
   });
 
   it('descarta los alcances que no existen', async () => {

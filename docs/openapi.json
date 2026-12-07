@@ -1,0 +1,1379 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Microservicio de login",
+        "version": "v1",
+        "description": "API de registro de cuentas, confirmacion de correo electronico e inicio de sesion de las\naplicaciones de la Fundacion Valle del Lili.\n\nTodas las rutas de negocio cuelgan del prefijo versionado del ambiente en el que se\npublica el servicio. Las respuestas usan el formato estandar `message`, `error`, `code` y\n`data`, con `code` en cero cuando la operacion fue exitosa.\n\nLos clientes se identifican con la cabecera `X-API-Key`, que se obtiene una sola vez en el\nendpoint publico de registro de instalacion y se entrega en texto plano en esa respuesta.\nEl inicio de sesion solicita un codigo por correo y lo verifica para obtener los tokens.\nLos usuarios se autentican con el token de acceso en la cabecera `Authorization`."
+    },
+    "servers": [
+        {
+            "url": "/",
+            "description": "Ambiente dev"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Servicio",
+            "description": "Informacion y estado del servicio."
+        },
+        {
+            "name": "Instalaciones",
+            "description": "Registro de credenciales de cliente."
+        },
+        {
+            "name": "Autenticacion",
+            "description": "Registro, confirmacion e inicio de sesion."
+        },
+        {
+            "name": "Catalogos",
+            "description": "Roles del personal de salud y departamentos y municipios de Colombia (DANE)."
+        }
+    ],
+    "components": {
+        "securitySchemes": {
+            "ApiKey": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "X-API-Key",
+                "description": "Credencial del cliente. Se entrega una sola vez al registrar la instalacion y solo se almacena su hash SHA-256."
+            },
+            "Bearer": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+                "description": "Token de acceso del usuario, con vigencia de 15 minutos."
+            }
+        },
+        "schemas": {
+            "Error": {
+                "type": "object",
+                "properties": {
+                    "codigo": {
+                        "type": "string",
+                        "description": "Identificador estable del error."
+                    },
+                    "detalles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Detalle de cada incidencia detectada."
+                    }
+                },
+                "required": [
+                    "codigo",
+                    "detalles"
+                ]
+            },
+            "Usuario": {
+                "type": "object",
+                "properties": {
+                    "uuid": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "A",
+                            "I",
+                            "C",
+                            "D"
+                        ],
+                        "description": "A activo, I inactivo, C por confirmar, D desactivada por intentos fallidos."
+                    },
+                    "tyc": {
+                        "type": "boolean",
+                        "description": "Aceptacion de los terminos y condiciones."
+                    },
+                    "fecha_creacion": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "fecha_modificacion": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "uuid",
+                    "email",
+                    "estado",
+                    "tyc",
+                    "fecha_creacion",
+                    "fecha_modificacion"
+                ]
+            },
+            "Sesion": {
+                "type": "object",
+                "properties": {
+                    "token_acceso": {
+                        "type": "string",
+                        "description": "Token de acceso firmado, con vigencia de 15 minutos."
+                    },
+                    "token_refresh": {
+                        "type": "string",
+                        "description": "Token de renovacion opaco, que se rota en cada uso."
+                    },
+                    "token_type": {
+                        "type": "string",
+                        "enum": [
+                            "Bearer"
+                        ]
+                    },
+                    "expires_in": {
+                        "type": "integer",
+                        "description": "Segundos de vigencia del token de acceso."
+                    },
+                    "refresh_expires_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "usuario": {
+                        "type": "object",
+                        "properties": {
+                            "uuid": {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            "email": {
+                                "type": "string",
+                                "format": "email"
+                            },
+                            "estado": {
+                                "type": "string",
+                                "enum": [
+                                    "A",
+                                    "I",
+                                    "C",
+                                    "D"
+                                ],
+                                "description": "A activo, I inactivo, C por confirmar, D desactivada por intentos fallidos."
+                            },
+                            "tyc": {
+                                "type": "boolean",
+                                "description": "Aceptacion de los terminos y condiciones."
+                            },
+                            "fecha_creacion": {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            "fecha_modificacion": {
+                                "type": "string",
+                                "format": "date-time"
+                            }
+                        },
+                        "required": [
+                            "uuid",
+                            "email",
+                            "estado",
+                            "tyc",
+                            "fecha_creacion",
+                            "fecha_modificacion"
+                        ]
+                    }
+                },
+                "required": [
+                    "token_acceso",
+                    "token_refresh",
+                    "token_type",
+                    "expires_in",
+                    "refresh_expires_at",
+                    "usuario"
+                ]
+            },
+            "Respuesta": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Texto legible del resultado."
+                    },
+                    "error": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Error"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Detalle del error, o null cuando la operacion fue exitosa."
+                    },
+                    "code": {
+                        "type": "integer",
+                        "description": "Cero en exito, o el codigo HTTP equivalente en error."
+                    },
+                    "data": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": true
+                    }
+                },
+                "required": [
+                    "message",
+                    "error",
+                    "code",
+                    "data"
+                ]
+            },
+            "RespuestaError": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Texto legible del resultado."
+                    },
+                    "error": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Error"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Detalle del error, o null cuando la operacion fue exitosa."
+                    },
+                    "code": {
+                        "type": "integer",
+                        "description": "Cero en exito, o el codigo HTTP equivalente en error."
+                    },
+                    "data": {
+                        "type": "null"
+                    }
+                },
+                "required": [
+                    "message",
+                    "error",
+                    "code",
+                    "data"
+                ]
+            },
+            "RespuestaSesion": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Texto legible del resultado."
+                    },
+                    "error": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Error"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Detalle del error, o null cuando la operacion fue exitosa."
+                    },
+                    "code": {
+                        "type": "integer",
+                        "description": "Cero en exito, o el codigo HTTP equivalente en error."
+                    },
+                    "data": {
+                        "type": "object",
+                        "properties": {
+                            "token_acceso": {
+                                "type": "string",
+                                "description": "Token de acceso firmado, con vigencia de 15 minutos."
+                            },
+                            "token_refresh": {
+                                "type": "string",
+                                "description": "Token de renovacion opaco, que se rota en cada uso."
+                            },
+                            "token_type": {
+                                "type": "string",
+                                "enum": [
+                                    "Bearer"
+                                ]
+                            },
+                            "expires_in": {
+                                "type": "integer",
+                                "description": "Segundos de vigencia del token de acceso."
+                            },
+                            "refresh_expires_at": {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            "usuario": {
+                                "type": "object",
+                                "properties": {
+                                    "uuid": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "estado": {
+                                        "type": "string",
+                                        "enum": [
+                                            "A",
+                                            "I",
+                                            "C",
+                                            "D"
+                                        ],
+                                        "description": "A activo, I inactivo, C por confirmar, D desactivada por intentos fallidos."
+                                    },
+                                    "tyc": {
+                                        "type": "boolean",
+                                        "description": "Aceptacion de los terminos y condiciones."
+                                    },
+                                    "fecha_creacion": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    },
+                                    "fecha_modificacion": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    }
+                                },
+                                "required": [
+                                    "uuid",
+                                    "email",
+                                    "estado",
+                                    "tyc",
+                                    "fecha_creacion",
+                                    "fecha_modificacion"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "token_acceso",
+                            "token_refresh",
+                            "token_type",
+                            "expires_in",
+                            "refresh_expires_at",
+                            "usuario"
+                        ]
+                    }
+                },
+                "required": [
+                    "message",
+                    "error",
+                    "code",
+                    "data"
+                ]
+            },
+            "RespuestaUsuario": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "description": "Texto legible del resultado."
+                    },
+                    "error": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Error"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "Detalle del error, o null cuando la operacion fue exitosa."
+                    },
+                    "code": {
+                        "type": "integer",
+                        "description": "Cero en exito, o el codigo HTTP equivalente en error."
+                    },
+                    "data": {
+                        "type": "object",
+                        "properties": {
+                            "usuario": {
+                                "type": "object",
+                                "properties": {
+                                    "uuid": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email"
+                                    },
+                                    "estado": {
+                                        "type": "string",
+                                        "enum": [
+                                            "A",
+                                            "I",
+                                            "C",
+                                            "D"
+                                        ],
+                                        "description": "A activo, I inactivo, C por confirmar, D desactivada por intentos fallidos."
+                                    },
+                                    "tyc": {
+                                        "type": "boolean",
+                                        "description": "Aceptacion de los terminos y condiciones."
+                                    },
+                                    "fecha_creacion": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    },
+                                    "fecha_modificacion": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    }
+                                },
+                                "required": [
+                                    "uuid",
+                                    "email",
+                                    "estado",
+                                    "tyc",
+                                    "fecha_creacion",
+                                    "fecha_modificacion"
+                                ]
+                            },
+                            "correo_confirmacion_enviado": {
+                                "type": "boolean",
+                                "description": "Indica si se envio el correo de confirmacion de la cuenta."
+                            }
+                        },
+                        "required": [
+                            "usuario",
+                            "correo_confirmacion_enviado"
+                        ]
+                    }
+                },
+                "required": [
+                    "message",
+                    "error",
+                    "code",
+                    "data"
+                ]
+            }
+        }
+    },
+    "paths": {
+        "/": {
+            "get": {
+                "tags": [
+                    "Servicio"
+                ],
+                "summary": "Informacion del servicio",
+                "description": "Responde siempre con el nombre del servicio, su version y el ambiente. La raiz nunca devuelve 404 para que el escaner de seguridad pueda evaluarla.",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Servicio disponible.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/health": {
+            "get": {
+                "tags": [
+                    "Servicio"
+                ],
+                "summary": "Estado de salud",
+                "description": "Ruta usada por el healthcheck del contenedor.",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Servicio saludable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/installations/register": {
+            "post": {
+                "tags": [
+                    "Instalaciones"
+                ],
+                "summary": "Registra la instalacion de un cliente",
+                "description": "Es la unica ruta que no exige API Key. Entrega la credencial del cliente en texto plano una sola vez: despues solo queda su hash SHA-256 en la base de datos.",
+                "security": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "nombre": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 128
+                                    },
+                                    "tipo_cliente": {
+                                        "type": "string",
+                                        "enum": [
+                                            "mobile",
+                                            "web-bff",
+                                            "web"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "nombre",
+                                    "tipo_cliente"
+                                ]
+                            },
+                            "example": {
+                                "nombre": "Aplicacion movil",
+                                "tipo_cliente": "mobile"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Instalacion registrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "El cuerpo de la peticion no cumple el esquema esperado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/register": {
+            "post": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Registra una cuenta",
+                "description": "Crea la cuenta en estado por confirmar y envia el correo de confirmacion. Si no se aceptan los terminos y condiciones, la cuenta se crea igual pero no se envia el correo, de modo que no queda un registro a medio completar. El departamento, el municipio y el rol son obligatorios y deben existir en los catalogos; si no, responde 400 con el codigo CATALOGO_INVALIDO.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                                    },
+                                    "tyc": {
+                                        "type": "boolean"
+                                    },
+                                    "codigo_departamento": {
+                                        "type": "string",
+                                        "pattern": "^\\d{2}$"
+                                    },
+                                    "codigo_municipio": {
+                                        "type": "string",
+                                        "pattern": "^\\d{5}$"
+                                    },
+                                    "codigo_rol": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                    }
+                                },
+                                "required": [
+                                    "email",
+                                    "tyc",
+                                    "codigo_departamento",
+                                    "codigo_municipio",
+                                    "codigo_rol"
+                                ]
+                            },
+                            "example": {
+                                "email": "usuario@ejemplo.com",
+                                "tyc": true,
+                                "codigo_departamento": "76",
+                                "codigo_municipio": "76001",
+                                "codigo_rol": 1
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Cuenta registrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaUsuario"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "El cuerpo de la peticion no cumple el esquema esperado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La API Key no existe en la base de datos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "El correo ya se encuentra registrado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se supero el limite de solicitudes permitidas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/login": {
+            "post": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Solicita un codigo de acceso",
+                "description": "Solicita el envio de un codigo de acceso al correo de la cuenta.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                                    }
+                                },
+                                "required": [
+                                    "email"
+                                ]
+                            },
+                            "example": {
+                                "email": "usuario@ejemplo.com"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Solicitud procesada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Texto legible del resultado."
+                                        },
+                                        "error": {
+                                            "oneOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/Error"
+                                                },
+                                                {
+                                                    "type": "null"
+                                                }
+                                            ],
+                                            "description": "Detalle del error, o null cuando la operacion fue exitosa."
+                                        },
+                                        "code": {
+                                            "type": "integer",
+                                            "description": "Cero en exito, o el codigo HTTP equivalente en error."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "correo_enviado": {
+                                                    "type": "boolean",
+                                                    "description": "Siempre true en una solicitud aceptada; no revela si el correo esta registrado ni si el envio fallo en el servidor."
+                                                }
+                                            },
+                                            "required": [
+                                                "correo_enviado"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "error",
+                                        "code",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "El cuerpo de la peticion no cumple el esquema esperado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La API Key no existe en la base de datos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "API_KEY_SIN_PERMISO, CUENTA_POR_CONFIRMAR, CUENTA_INACTIVA, CUENTA_DESACTIVADA",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "RATE_LIMIT_EXCEDIDO",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/login/code": {
+            "post": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Inicia sesion con codigo",
+                "description": "Verifica el codigo recibido por correo y entrega los tokens de la sesion. Diez intentos fallidos consecutivos desactivan la cuenta.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                                    },
+                                    "codigo": {
+                                        "type": "string",
+                                        "pattern": "^\\d{6}$"
+                                    }
+                                },
+                                "required": [
+                                    "email",
+                                    "codigo"
+                                ]
+                            },
+                            "example": {
+                                "email": "usuario@ejemplo.com",
+                                "codigo": "123456"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Sesion iniciada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaSesion"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "El cuerpo de la peticion no cumple el esquema esperado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "API_KEY_REQUERIDA, API_KEY_INVALIDA, CODIGO_ACCESO_NO_EXISTE, CODIGO_ACCESO_VENCIDO, CODIGO_ACCESO_INVALIDO, CODIGO_ACCESO_INVALIDADO",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "API_KEY_SIN_PERMISO, CUENTA_POR_CONFIRMAR, CUENTA_INACTIVA, CUENTA_DESACTIVADA",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "RATE_LIMIT_EXCEDIDO",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/confirm-email": {
+            "post": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Confirma el correo de la cuenta",
+                "description": "Activa la cuenta con el codigo de seis digitos recibido por correo.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                                    },
+                                    "codigo": {
+                                        "type": "string",
+                                        "pattern": "^\\d{6}$"
+                                    }
+                                },
+                                "required": [
+                                    "email",
+                                    "codigo"
+                                ]
+                            },
+                            "example": {
+                                "email": "usuario@ejemplo.com",
+                                "codigo": "123456"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Correo confirmado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "VALIDACION_FALLIDA, CODIGO_CONFIRMACION_VENCIDO, CODIGO_CONFIRMACION_INVALIDO",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La API Key no existe en la base de datos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "USUARIO_NO_ENCONTRADO, CODIGO_CONFIRMACION_NO_EXISTE",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "CUENTA_YA_CONFIRMADA",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "CODIGO_CONFIRMACION_INVALIDADO",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/refresh": {
+            "post": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Renueva la sesion",
+                "description": "Entrega un token de acceso nuevo y rota el token de renovacion. El token anterior queda invalidado de inmediato.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "refresh_token": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    }
+                                },
+                                "required": [
+                                    "refresh_token"
+                                ]
+                            },
+                            "example": {
+                                "refresh_token": "9f4c1a7d2b8e60f35c4a19d7e2f60b83"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Sesion renovada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaSesion"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "El cuerpo de la peticion no cumple el esquema esperado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La sesion no es valida, expiro o fue revocada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La cuenta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/logout": {
+            "post": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Cierra la sesion",
+                "description": "Revoca la sesion del usuario. Es la unica respuesta que incluye la cabecera Clear-Site-Data.",
+                "security": [
+                    {
+                        "ApiKey": [],
+                        "Bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Sesion cerrada.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta el token de acceso del usuario.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/catalog/get-roles": {
+            "get": {
+                "tags": [
+                    "Catalogos"
+                ],
+                "summary": "Lista los roles",
+                "description": "Devuelve los roles del personal de salud con su area de servicio, ordenados por codigo numerico. No requiere token de usuario.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Roles consultados.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La API Key no existe en la base de datos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/catalog/get-departments": {
+            "get": {
+                "tags": [
+                    "Catalogos"
+                ],
+                "summary": "Lista los departamentos",
+                "description": "Devuelve los departamentos ordenados por codigo DANE de 2 digitos. No requiere token de usuario, para poder usarse durante el registro.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Departamentos consultados.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La API Key no existe en la base de datos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/catalog/get-municipalities": {
+            "get": {
+                "tags": [
+                    "Catalogos"
+                ],
+                "summary": "Lista los municipios",
+                "description": "Devuelve los municipios ordenados por codigo DANE de 5 digitos, de todo el pais o solo del departamento indicado. No requiere token de usuario.",
+                "security": [
+                    {
+                        "ApiKey": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "department",
+                        "in": "query",
+                        "required": false,
+                        "description": "Codigo DANE del departamento (2 digitos), por ejemplo 76.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{2}$"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Municipios consultados.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "El cuerpo de la peticion no cumple el esquema esperado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "La API Key no existe en la base de datos.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/backend/dev/v1/auth/me": {
+            "get": {
+                "tags": [
+                    "Autenticacion"
+                ],
+                "summary": "Consulta los datos de la cuenta",
+                "description": "Devuelve la informacion publica del usuario autenticado.",
+                "security": [
+                    {
+                        "ApiKey": [],
+                        "Bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Perfil consultado.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Respuesta"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Falta el token de acceso del usuario.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "La API Key no tiene el alcance requerido por la ruta.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La cuenta no existe.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
