@@ -26,11 +26,16 @@ import { createLogSessionRepository } from './infrastructure/database/log-sessio
 import { createUsuarioRepository } from './infrastructure/database/usuario.repository.js';
 import { createMailSender } from './infrastructure/mail/mailer.js';
 import { createLogger } from './shared/logger.js';
+import { createApIdentityServer } from './infrastructure/ap-identity.js';
 
 const main = async (): Promise<void> => {
   const config = loadConfig();
   const logger = createLogger(config.logLevel);
   const pool = await createPool(config);
+  const tokenService = createTokenService(config);
+  const apIdentity = process.env.AP_IDENTITY_PORT
+    ? await createApIdentityServer(pool, tokenService)
+    : undefined;
 
   const usuarios = createUsuarioRepository(pool);
   const repositorioCodigos = createCodigoConfirmacionRepository(pool);
@@ -56,8 +61,8 @@ const main = async (): Promise<void> => {
     usuarios,
     codigos,
     codigosAcceso,
-    sesiones: createLogSessionRepository(pool),
-    tokens: createTokenService(config),
+    sesiones: createLogSessionRepository(pool, Boolean(apIdentity)),
+    tokens: tokenService,
     correo: createMailService(createMailSender(config, logger)),
     config,
     logger,
@@ -68,7 +73,7 @@ const main = async (): Promise<void> => {
     logger,
     authService,
     apiKeyService: createApiKeyService(createApiKeyRepository(pool)),
-    tokenService: createTokenService(config),
+    tokenService,
     catalogoRepository: createCatalogoRepository(pool),
   });
 
@@ -82,6 +87,7 @@ const main = async (): Promise<void> => {
 
   const detener = (senal: string): void => {
     logger.info('Cerrando el microservicio de login', { senal });
+    apIdentity?.close();
     servidor.close(() => {
       closePool(pool)
         .catch((error: unknown) => {

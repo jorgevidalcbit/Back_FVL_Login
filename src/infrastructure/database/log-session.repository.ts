@@ -44,7 +44,7 @@ const toLogSession = (row: LogSessionRow): LogSession => ({
 /**
  * Crea el repositorio de sesiones respaldado por el pool de conexiones indicado.
  */
-export const createLogSessionRepository = (pool: Database): LogSessionRepository => ({
+export const createLogSessionRepository = (pool: Database, bindApInstallation = false): LogSessionRepository => ({
   registrarIntentoFallido: async (uuidUsuario: string): Promise<void> => {
     await pool
       .request()
@@ -60,21 +60,23 @@ export const createLogSessionRepository = (pool: Database): LogSessionRepository
     uuidUsuario: string,
     refreshTokenHash: string,
     refreshExpiresAt: Date,
+    installationId?: string,
   ): Promise<LogSession> => {
     const uuid = randomUUID();
-    const result = await pool
-      .request()
+    if (bindApInstallation && !installationId) throw new Error('Se requiere una instalación para emitir la sesión.');
+    const request = pool.request()
       .input('uuid', sql.UniqueIdentifier, uuid)
       .input('uuidUsuario', sql.UniqueIdentifier, uuidUsuario)
       .input('refreshTokenHash', sql.Char(64), refreshTokenHash)
-      .input('refreshExpiresAt', sql.DateTime2(3), refreshExpiresAt)
-      .query<IRecordSet<LogSessionRow>>(
+      .input('refreshExpiresAt', sql.DateTime2(3), refreshExpiresAt);
+    if (bindApInstallation) request.input('installationId', sql.UniqueIdentifier, installationId);
+    const result = await request.query<IRecordSet<LogSessionRow>>(
         `INSERT INTO dbo.log_session
-           (uuid, uuid_usuario, successful, timestamp_intento, refresh_token_hash, refresh_expires_at)
+           (uuid, uuid_usuario, successful, timestamp_intento, refresh_token_hash, refresh_expires_at${bindApInstallation ? ', ap_installation_id' : ''})
          OUTPUT INSERTED.uuid, INSERTED.uuid_usuario, INSERTED.successful, INSERTED.timestamp_intento,
                 INSERTED.refresh_token_hash, INSERTED.refresh_expires_at, INSERTED.revoked_at,
                 INSERTED.rotado_en
-         VALUES (@uuid, @uuidUsuario, 1, SYSUTCDATETIME(), @refreshTokenHash, @refreshExpiresAt)`,
+         VALUES (@uuid, @uuidUsuario, 1, SYSUTCDATETIME(), @refreshTokenHash, @refreshExpiresAt${bindApInstallation ? ', @installationId' : ''})`,
       );
 
     const fila = result.recordset[0];

@@ -64,7 +64,10 @@ export const crearAuthController = (service: AuthService): Record<string, Reques
     responderOk(
       res,
       'Sesion iniciada.',
-      datosSesion(await service.iniciarSesionConCodigo(loginCodigoSchema.parse(body))),
+      datosSesion(await service.iniciarSesionConCodigo({
+        ...loginCodigoSchema.parse(body),
+        ...(req.apiKey ? { installationId: req.apiKey.uuid } : {}),
+      })),
     );
   },
   confirmar: async (req, res) => {

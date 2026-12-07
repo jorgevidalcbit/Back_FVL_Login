@@ -74,6 +74,7 @@ export interface LogSessionRepository {
     uuidUsuario: string,
     refreshTokenHash: string,
     refreshExpiresAt: Date,
+    installationId?: string,
   ): Promise<LogSession>;
   rotarRefresh(uuid: string, refreshTokenHash: string, refreshExpiresAt: Date): Promise<void>;
   revocarSesion(uuid: string): Promise<void>;

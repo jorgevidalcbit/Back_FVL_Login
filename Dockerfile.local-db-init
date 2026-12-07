@@ -1,0 +1,11 @@
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY --chown=node:node src ./src
+COPY --chown=node:node scripts/apply-schema.ts ./scripts/apply-schema.ts
+COPY --chown=node:node scripts/local-db-init.mjs ./scripts/local-db-init.mjs
+COPY --chown=node:node db/init ./db/init
+USER node
+CMD ["node", "scripts/local-db-init.mjs"]

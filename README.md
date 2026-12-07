@@ -9,6 +9,8 @@ Subdireccion de Informatica.
 
 ## Documentacion
 
+La fachada interna opcional de Atención al Parto se configura con mTLS y valida la sesión contra su instalación. Consulta la [configuración de integración AP](../aidlc-docs/construction/build-and-test/ap-integracion-backend.md).
+
 | Artefacto                              | Ubicacion                                  |
 | -------------------------------------- | ------------------------------------------ |
 | Especificacion funcional y técnica     | `odd/tasks/login-microservice.md`          |

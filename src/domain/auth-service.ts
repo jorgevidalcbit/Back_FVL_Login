@@ -50,7 +50,7 @@ export interface DatosRegistro {
 export interface AuthService {
   registrar(params: DatosRegistro): Promise<ResultadoRegistro>;
   solicitarCodigoAcceso(params: { email: string }): Promise<{ correoEnviado: boolean }>;
-  iniciarSesionConCodigo(params: { email: string; codigo: string }): Promise<ResultadoSesion>;
+  iniciarSesionConCodigo(params: { email: string; codigo: string; installationId?: string }): Promise<ResultadoSesion>;
   confirmarCodigo(params: { email: string; codigo: string }): Promise<UsuarioPublico>;
   renovarSesion(tokenRefresh: string): Promise<ResultadoSesion>;
   cerrarSesion(sessionId: string): Promise<void>;
@@ -106,14 +106,13 @@ export const createAuthService = (deps: AuthServiceDeps): AuthService => {
     usuario: toUsuarioPublico(usuario),
   });
 
-  const crearSesion = async (usuario: Usuario): Promise<ResultadoSesion> => {
+  const crearSesion = async (usuario: Usuario, installationId?: string): Promise<ResultadoSesion> => {
     const tokenRefresh = generarTokenAleatorio();
     const refreshExpiresAt = new Date(Date.now() + duracionRefreshMs);
-    const sesion = await sesiones.registrarSesion(
-      usuario.uuid,
-      sha256(tokenRefresh),
-      refreshExpiresAt,
-    );
+    const hash = sha256(tokenRefresh);
+    const sesion = installationId
+      ? await sesiones.registrarSesion(usuario.uuid, hash, refreshExpiresAt, installationId)
+      : await sesiones.registrarSesion(usuario.uuid, hash, refreshExpiresAt);
 
     return construirResultadoSesion(usuario, sesion.uuid, tokenRefresh, refreshExpiresAt);
   };
@@ -193,14 +192,14 @@ export const createAuthService = (deps: AuthServiceDeps): AuthService => {
       return { correoEnviado: enviado };
     },
 
-    iniciarSesionConCodigo: async ({ email, codigo }) => {
+    iniciarSesionConCodigo: async ({ email, codigo, installationId }) => {
       const servicio = deps.codigosAcceso;
       const normalizado = normalizarEmail(email);
       try {
         const { usuario, uuidCodigo } = await servicio.validar(normalizado, codigo);
         if (!(await servicio.marcarUsado(uuidCodigo)))
           throw await servicio.clasificarFallo(normalizado);
-        return await crearSesion(usuario);
+        return await crearSesion(usuario, installationId);
       } catch (error) {
         if (
           error instanceof AppError &&
